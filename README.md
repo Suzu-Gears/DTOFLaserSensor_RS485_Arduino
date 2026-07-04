@@ -11,7 +11,7 @@
 * RS485シールド: Waveshare Pico-2CH-RS485
 * センサファームウェア: V3.1
 
-※本ライブラリは、Arduino 標準の `Stream` クラスをベースに設計されているため、通常の `HardwareSerial` はもちろん、各マイコン環境の `SoftwareSerial`（RP2040/RP2350における PIO 駆動の `SerialPIO` など）を使用することも可能で、他の Arduino 互換マイコンでも同様に動作します。
+※本ライブラリはArduino標準の Stream クラスを利用しているため、通常の HardwareSerial だけでなく、汎用の SoftwareSerial やRP2040/RP2350の SerialPIO など、Arduino環境のシリアル通信にそのまま適用可能です。
 
 ## センサ基本仕様
 メーカー公表の製品仕様です。
