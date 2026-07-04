@@ -26,6 +26,7 @@ SDF04D sensor(SENSOR_SERIAL, CURRENT_ID, SENSOR_DE_RE_PIN);
 void setup() {
   Serial.begin(115200);  // USB connection to PC (Serial Monitor)
   while (!Serial);       // Wait indefinitely until Serial Monitor is opened
+  delay(1000);
 
 #if defined(ARDUINO_ARCH_RP2040) || defined(ARDUINO_ARCH_RP2350) || defined(ARDUINO_RASPBERRY_PI_PICO)
   SENSOR_SERIAL.setTX(SENSOR_TX_PIN);
