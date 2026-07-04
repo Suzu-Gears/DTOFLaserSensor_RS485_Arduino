@@ -57,7 +57,7 @@ public:
    * @param slaveAddress センサの初期Modbusスレーブアドレス（デフォルト: 0x01、書き換え時は 0x00 ブロードキャスト）
    * @param deRePin RS485の送信制御（DE/RE）ピン。省略または自動フロー制御回路付きの場合は -1 を指定
    */
-  SDF04D(HardwareSerial &serial, uint8_t slaveAddress = 0x01, int deRePin = -1)
+  SDF04D(Stream &serial, uint8_t slaveAddress = 0x01, int deRePin = -1)
     : _serial(serial), _deRePin(deRePin), _slaveAddress(slaveAddress),
       _state(STATE_IDLE), _queryTime(0), _timeoutMs(200), _rxIndex(0) {}
 
@@ -342,7 +342,7 @@ public:
   }
 
 private:
-  HardwareSerial &_serial;
+  Stream &_serial;
   int _deRePin;
   uint8_t _slaveAddress;
 
@@ -413,6 +413,13 @@ private:
 
     _serial.write(frame, 8);
     _serial.flush();  // 送信完了を待つ
+
+    // 送信完了直後に、半二重回線で跳ね返ってきたエコーバック（8バイト）をすべて読み捨ててクリアする
+    delayMicroseconds(50);
+    while (_serial.available() > 0) {
+      _serial.read();
+    }
+
     if (_deRePin >= 0) {
       digitalWrite(_deRePin, LOW);  // 受信モードに戻す
     }

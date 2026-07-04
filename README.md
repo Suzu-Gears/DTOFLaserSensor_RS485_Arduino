@@ -11,7 +11,7 @@
 * RS485シールド: Waveshare Pico-2CH-RS485
 * センサファームウェア: V3.1
 
-※プログラム自体は標準的な Arduino HardwareSerial を使用しているため、他の Arduino 互換マイコンでも動作可能です。
+※本ライブラリは、Arduino 標準の `Stream` クラスをベースに設計されているため、通常の `HardwareSerial` はもちろん、各マイコン環境の `SoftwareSerial`（RP2040/RP2350における PIO 駆動の `SerialPIO` など）を使用することも可能で、他の Arduino 互換マイコンでも同様に動作します。
 
 ## センサ基本仕様
 メーカー公表の製品仕様です。
@@ -68,9 +68,9 @@
 ## クラスAPI
 
 ```cpp
-SDF04D(HardwareSerial &serial, uint8_t slaveAddress = 0x01, int deRePin = -1);
+SDF04D(Stream &serial, uint8_t slaveAddress = 0x01, int deRePin = -1);
 ```
-* `serial`: 使用する `HardwareSerial` インスタンス
+* `serial`: 使用する `HardwareSerial` または `SoftwareSerial`（RP2040では PIO駆動）などの `Stream` インスタンス
 * `slaveAddress`: センサのModbusスレーブアドレス
 * `deRePin`: RS485 送受信制御 (DE/RE) ピン。自動フロー制御回路がある場合は `-1`
 
@@ -106,8 +106,9 @@ SDF04D(HardwareSerial &serial, uint8_t slaveAddress = 0x01, int deRePin = -1);
 * **[AutoScan.ino](examples/AutoScan/AutoScan.ino)**: マイコンとセンサが1対1で接続されている場合に、不明なセンサのスレーブIDと通信ボーレートを自動で探索して表示します。
 * **[WriteAddress.ino](examples/WriteAddress/WriteAddress.ino)**: 指定のID宛てに新しいスレーブIDを書き込みます。
 * **[WriteBaudRate.ino](examples/WriteBaudRate/WriteBaudRate.ino)**: 指定のID宛てに新しいボーレートを書き込みます。
-* **[ReadDistance.ino](examples/ReadDistance/ReadDistance.ino)**: 工場出荷設定（ID:1, 115200 bps）で10Hzで距離を読み出します。
-* **[HighSpeedRead.ino](examples/HighSpeedRead/HighSpeedRead.ino)**: 高速設定（ID:1, 230400 bps）で1kHz測定を行い、実際の更新レートを検証します。
+* **[ReadDistance.ino](examples/ReadDistance/ReadDistance.ino)**: 距離を10Hzで読み出す基本的なサンプルです。デフォルトでは工場出荷時の設定（ID:1, 115200 bps）を想定しています。
+* **[PicoPIO_HighSpeedRead.ino](examples/PicoPIO_HighSpeedRead/PicoPIO_HighSpeedRead.ino)**: RP2040/RP2350専用。Picoコア独自の `SerialPIO` を用いて 1kHz (1ms周期) のノンブロッキング高速測距を行い、実際のサンプリングレート（Hz）や測定値の変化頻度を表示する検証用スケッチです。
+  * [SerialPIO](https://arduino-pico.readthedocs.io/en/latest/piouart.html) を利用すれば、1つのPIOブロックから最大2つの双方向シリアルポートを追加可能です。隣接していない離れたピンであっても、TX/RXとして柔軟に割り当てることができます。
 * **[InteractiveConfig.ino](examples/InteractiveConfig/InteractiveConfig.ino)**: シリアル経由で各種設定や読み出しを対話型に行うユーティリティです。
 
 ---
