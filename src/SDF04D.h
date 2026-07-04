@@ -7,24 +7,24 @@ class SDF04D {
 public:
   // 非同期（ノンブロッキング）距離測定の進捗および通信結果を表すステート
   enum State {
-    STATE_IDLE,             // アイドル状態（リクエスト未送信）
-    STATE_WAITING,          // センサからの応答待ち（受信中）
-    STATE_SUCCESS,          // 測定成功（有効な距離データを取得完了）
-    STATE_TIMEOUT,          // 応答タイムアウト（通信切断または無反応）
-    STATE_ERROR_CRC,        // CRCチェック失敗（通信ノイズによるデータ破損）
-    STATE_ERROR_RESPONSE    // 例外・不正レスポンス受信
+    STATE_IDLE,           // アイドル状態（リクエスト未送信）
+    STATE_WAITING,        // センサからの応答待ち（受信中）
+    STATE_SUCCESS,        // 測定成功（有効な距離データを取得完了）
+    STATE_TIMEOUT,        // 応答タイムアウト（通信切断または無反応）
+    STATE_ERROR_CRC,      // CRCチェック失敗（通信ノイズによるデータ破損）
+    STATE_ERROR_RESPONSE  // 例外・不正レスポンス受信
   };
 
   // サポートされているボーレート設定値の定義
   // 【重要】センサマニュアルに準拠し、レジスタに書き込む値は「実際のボーレート ÷ 100」となります（例: 115200 bps の場合は 1152 を書き込み）。
   // ※変更した設定値を反映させるには、書き込み完了後にセンサの「電源再投入（再起動）」が必要です。
   enum class BaudRate : uint16_t {
-    BAUD_9600   = 96,     // 9600 bps
-    BAUD_19200  = 192,    // 19200 bps
-    BAUD_115200 = 1152,   // 115200 bps (初期デフォルト値)
-    BAUD_230400 = 2304,   // 230400 bps (1kHzの高速読み出し時の推奨ボーレート)
-    BAUD_256000 = 2560,   // 256000 bps
-    BAUD_460800 = 4608    // 460800 bps
+    BAUD_9600 = 96,      // 9600 bps
+    BAUD_19200 = 192,    // 19200 bps
+    BAUD_115200 = 1152,  // 115200 bps (初期デフォルト値)
+    BAUD_230400 = 2304,  // 230400 bps (1kHzの高速読み出し時の推奨ボーレート)
+    BAUD_256000 = 2560,  // 256000 bps
+    BAUD_460800 = 4608   // 460800 bps
   };
 
   // Modbus ファンクションコード（FC）の定義
@@ -44,12 +44,12 @@ public:
   };
 
   // レジスタ定義 { アドレス番号, 読み出しFC, 書き込みFC }
-  static constexpr RegDef REG_DISTANCE         = { 0x0000, Function::READ_INPUT,   Function::NONE };
-  static constexpr RegDef REG_BAUD_RATE        = { 0x0001, Function::READ_HOLDING, Function::WRITE_SINGLE };
-  static constexpr RegDef REG_SLAVE_ADDRESS    = { 0x0002, Function::READ_HOLDING, Function::WRITE_SINGLE };
+  static constexpr RegDef REG_DISTANCE = { 0x0000, Function::READ_INPUT, Function::NONE };
+  static constexpr RegDef REG_BAUD_RATE = { 0x0001, Function::READ_HOLDING, Function::WRITE_SINGLE };
+  static constexpr RegDef REG_SLAVE_ADDRESS = { 0x0002, Function::READ_HOLDING, Function::WRITE_SINGLE };
   static constexpr RegDef REG_SOFTWARE_VERSION = { 0x0004, Function::READ_HOLDING, Function::NONE };
-  static constexpr RegDef REG_SERIAL_NUMBER    = { 0x0005, Function::READ_HOLDING, Function::NONE };
-  static constexpr RegDef REG_FACTORY_RESET    = { 0x000F, Function::NONE,         Function::WRITE_SINGLE };
+  static constexpr RegDef REG_SERIAL_NUMBER = { 0x0005, Function::READ_HOLDING, Function::NONE };
+  static constexpr RegDef REG_FACTORY_RESET = { 0x000F, Function::NONE, Function::WRITE_SINGLE };
 
   /**
    * @brief コンストラクタ
@@ -58,7 +58,7 @@ public:
    * @param deRePin RS485の送信制御（DE/RE）ピン。省略または自動フロー制御回路付きの場合は -1 を指定
    */
   SDF04D(HardwareSerial &serial, uint8_t slaveAddress = 0x01, int deRePin = -1)
-    : _serial(serial), _deRePin(deRePin), _slaveAddress(slaveAddress), 
+    : _serial(serial), _deRePin(deRePin), _slaveAddress(slaveAddress),
       _state(STATE_IDLE), _queryTime(0), _timeoutMs(200), _rxIndex(0) {}
 
   /**
@@ -120,8 +120,7 @@ public:
     }
 
     // 正常な応答レスポンス（7バイト）のチェック
-    if (_rxIndex >= 7 && _rxBuffer[0] == _slaveAddress && 
-        _rxBuffer[1] == static_cast<uint8_t>(REG_DISTANCE.readFC) && _rxBuffer[2] == 0x02) {
+    if (_rxIndex >= 7 && _rxBuffer[0] == _slaveAddress && _rxBuffer[1] == static_cast<uint8_t>(REG_DISTANCE.readFC) && _rxBuffer[2] == 0x02) {
       uint16_t calcCrc = calculateCRC(_rxBuffer, 5);
       uint16_t recvCrc = _rxBuffer[5] | (_rxBuffer[6] << 8);
       if (calcCrc == recvCrc) {
@@ -210,7 +209,7 @@ public:
     // 書込み完了応答（FC: 0x06）を待ち受けて検証
     uint8_t rxData[2];
     if (receiveModbusResponseRaw(_slaveAddress, static_cast<uint8_t>(REG_BAUD_RATE.writeFC), rxData, 2, 300)) {
-      delay(200); // センサの内部保存および速度切り替え処理待ち
+      delay(200);  // センサの内部保存および速度切り替え処理待ち
       return true;
     }
     return false;
@@ -233,7 +232,7 @@ public:
       case BaudRate::BAUD_460800:
         return setBaudRate(static_cast<BaudRate>(val));
       default:
-        return false; // 非対応のボーレート
+        return false;  // 非対応のボーレート
     }
   }
 
@@ -250,7 +249,7 @@ public:
     // 応答パケットも先頭(アドレス部)が 0xFF で返ってきます
     if (receiveModbusResponseRaw(0xFF, static_cast<uint8_t>(REG_SLAVE_ADDRESS.readFC), data, 2, 300)) {
       uint16_t val = (data[0] << 8) | data[1];
-      _slaveAddress = static_cast<uint8_t>(val); // キャッシュ値を更新
+      _slaveAddress = static_cast<uint8_t>(val);  // キャッシュ値を更新
       return _slaveAddress;
     }
     return -1;
@@ -294,10 +293,7 @@ public:
 
     uint8_t data[4];
     if (receiveModbusResponse(_slaveAddress, REG_SERIAL_NUMBER, data, 4, 300)) {
-      return (static_cast<uint32_t>(data[0]) << 24) |
-             (static_cast<uint32_t>(data[1]) << 16) |
-             (static_cast<uint32_t>(data[2]) << 8) |
-             data[3];
+      return (static_cast<uint32_t>(data[0]) << 24) | (static_cast<uint32_t>(data[1]) << 16) | (static_cast<uint32_t>(data[2]) << 8) | data[3];
     }
     return -1;
   }
@@ -314,10 +310,7 @@ public:
     uint8_t data[6];
     if (receiveModbusResponse(_slaveAddress, REG_SOFTWARE_VERSION, data, 6, 300)) {
       version = (data[0] << 8) | data[1];
-      serialNumber = (static_cast<uint32_t>(data[2]) << 24) |
-                     (static_cast<uint32_t>(data[3]) << 16) |
-                     (static_cast<uint32_t>(data[4]) << 8) |
-                     data[5];
+      serialNumber = (static_cast<uint32_t>(data[2]) << 24) | (static_cast<uint32_t>(data[3]) << 16) | (static_cast<uint32_t>(data[4]) << 8) | data[5];
       return true;
     }
     return false;
@@ -368,7 +361,7 @@ private:
    * @param reg レジスタの定義（RegDef）
    * @param registerCount 要求するレジスタ数量
    */
-  void sendModbusReadRequest(uint8_t slaveAddr, const RegDef& reg, uint16_t registerCount) {
+  void sendModbusReadRequest(uint8_t slaveAddr, const RegDef &reg, uint16_t registerCount) {
     if (reg.readFC == Function::NONE) return;
     sendModbusFrame(slaveAddr, static_cast<uint8_t>(reg.readFC), reg.address, registerCount);
   }
@@ -379,7 +372,7 @@ private:
    * @param reg レジスタの定義（RegDef）
    * @param value 書き込む設定値
    */
-  void sendModbusWriteRequest(uint8_t slaveAddr, const RegDef& reg, uint16_t value) {
+  void sendModbusWriteRequest(uint8_t slaveAddr, const RegDef &reg, uint16_t value) {
     if (reg.writeFC == Function::NONE) return;
     sendModbusFrame(slaveAddr, static_cast<uint8_t>(reg.writeFC), reg.address, value);
   }
@@ -387,8 +380,8 @@ private:
   /**
    * @brief センサからのModbus応答フレームを受信し、期待したレジスタ定義に合致するかパース・検証します。
    */
-  bool receiveModbusResponse(uint8_t slaveAddr, const RegDef& reg, uint8_t* dataDest, uint8_t expectedDataBytes, uint32_t timeoutMs) {
-    Function fc = reg.readFC; // 現在、受信検証を伴う同期呼び出しは読み出しのみ
+  bool receiveModbusResponse(uint8_t slaveAddr, const RegDef &reg, uint8_t *dataDest, uint8_t expectedDataBytes, uint32_t timeoutMs) {
+    Function fc = reg.readFC;  // 現在、受信検証を伴う同期呼び出しは読み出しのみ
     if (fc == Function::NONE) return false;
     return receiveModbusResponseRaw(slaveAddr, static_cast<uint8_t>(fc), dataDest, expectedDataBytes, timeoutMs);
   }
@@ -415,11 +408,11 @@ private:
     }
 
     if (_deRePin >= 0) {
-      digitalWrite(_deRePin, HIGH); // 送信モードに設定
+      digitalWrite(_deRePin, HIGH);  // 送信モードに設定
     }
-    
+
     _serial.write(frame, 8);
-    _serial.flush();                // 送信完了を待つ
+    _serial.flush();  // 送信完了を待つ
     if (_deRePin >= 0) {
       digitalWrite(_deRePin, LOW);  // 受信モードに戻す
     }
@@ -428,7 +421,7 @@ private:
   /**
    * @brief 生のシリアル通信バッファを監視し、期待する応答をブロッキングで受信・アライメント・CRC検証します。
    */
-  bool receiveModbusResponseRaw(uint8_t slaveAddr, uint8_t expectedFunc, uint8_t* dataDest, uint8_t expectedDataBytes, uint32_t timeoutMs) {
+  bool receiveModbusResponseRaw(uint8_t slaveAddr, uint8_t expectedFunc, uint8_t *dataDest, uint8_t expectedDataBytes, uint32_t timeoutMs) {
     uint32_t startTime = millis();
     uint8_t rxIdx = 0;
     uint8_t expectedSize = (expectedFunc == 0x06) ? 8 : (expectedDataBytes + 5);
@@ -465,7 +458,7 @@ private:
         uint16_t calcCrc = calculateCRC(rxBuf, 3);
         uint16_t recvCrc = rxBuf[3] | (rxBuf[4] << 8);
         if (calcCrc == recvCrc) {
-          return false; // 例外応答を検出
+          return false;  // 例外応答を検出
         }
       }
 
@@ -482,11 +475,11 @@ private:
             return true;
           }
         }
-        return false; // CRC破損または長さ不整合
+        return false;  // CRC破損または長さ不整合
       }
       delay(1);
     }
-    return false; // タイムアウト
+    return false;  // タイムアウト
   }
 
   // CRC-16 Modbus 計算エンジン
@@ -537,4 +530,4 @@ private:
   }
 };
 
-#endif // SDF04D_H
+#endif  // SDF04D_H

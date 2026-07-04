@@ -8,7 +8,7 @@
 #include <SDF04D.h>
 
 #define SENSOR_SERIAL Serial1
-constexpr int SENSOR_DE_RE_PIN = -1; // -1 for transceivers with automatic direction control
+constexpr int SENSOR_DE_RE_PIN = -1;  // -1 for transceivers with automatic direction control
 
 // Pico-specific custom pins (Ignored on AVR Mega, ESP32, SAMD, Teensy etc.)
 constexpr int SENSOR_TX_PIN = 0;
@@ -24,8 +24,8 @@ constexpr uint8_t NEW_ID = 5;
 SDF04D sensor(SENSOR_SERIAL, CURRENT_ID, SENSOR_DE_RE_PIN);
 
 void setup() {
-  Serial.begin(115200); // USB connection to PC (Serial Monitor)
-  while (!Serial);      // Wait indefinitely until Serial Monitor is opened
+  Serial.begin(115200);  // USB connection to PC (Serial Monitor)
+  while (!Serial);       // Wait indefinitely until Serial Monitor is opened
 
 #if defined(ARDUINO_ARCH_RP2040) || defined(ARDUINO_ARCH_RP2350) || defined(ARDUINO_RASPBERRY_PI_PICO)
   SENSOR_SERIAL.setTX(SENSOR_TX_PIN);

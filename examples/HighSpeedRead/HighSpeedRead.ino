@@ -11,7 +11,7 @@
 #include <SDF04D.h>
 
 #define SENSOR_SERIAL Serial1
-constexpr int SENSOR_DE_RE_PIN = -1; // -1 for transceivers with automatic direction control
+constexpr int SENSOR_DE_RE_PIN = -1;  // -1 for transceivers with automatic direction control
 
 // Pico-specific custom pins (Ignored on AVR Mega, ESP32, SAMD, Teensy etc.)
 constexpr int SENSOR_TX_PIN = 0;
@@ -38,9 +38,9 @@ uint16_t previousDistance = 0;
 bool hasNewData = false;
 
 void setup() {
-  Serial.begin(115200); // USB connection to PC (Serial Monitor)
-  while (!Serial && millis() < 3000); // Wait up to 3s for Serial Monitor
-  
+  Serial.begin(115200);                // USB connection to PC (Serial Monitor)
+  while (!Serial && millis() < 3000);  // Wait up to 3s for Serial Monitor
+
   Serial.println("\n--- Siman SDF-04D Laser Distance Sensor 1kHz High-Speed Reader ---");
 
 #if defined(ARDUINO_ARCH_RP2040) || defined(ARDUINO_ARCH_RP2350) || defined(ARDUINO_RASPBERRY_PI_PICO)
@@ -63,12 +63,12 @@ void loop() {
   // 1. Periodically send a distance request every 1ms
   if (currentMicros - lastRequestMicros >= intervalMicros) {
     lastRequestMicros += intervalMicros;
-    sensor.requestDistance(); // Non-blocking write
+    sensor.requestDistance();  // Non-blocking write
   }
 
   // 2. Poll serial buffer for incoming response frame
   uint16_t dist = 0;
-  SDF04D::State state = sensor.getDistanceProcess(dist); // Non-blocking read
+  SDF04D::State state = sensor.getDistanceProcess(dist);  // Non-blocking read
 
   if (state == SDF04D::STATE_SUCCESS) {
     successfulPackets++;

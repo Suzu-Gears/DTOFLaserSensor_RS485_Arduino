@@ -8,7 +8,7 @@
 #include <SDF04D.h>
 
 #define SENSOR_SERIAL Serial1
-constexpr int SENSOR_DE_RE_PIN = -1; // -1 for transceivers with automatic direction control
+constexpr int SENSOR_DE_RE_PIN = -1;  // -1 for transceivers with automatic direction control
 
 // Pico-specific custom pins (Ignored on AVR Mega, ESP32, SAMD, Teensy etc.)
 constexpr int SENSOR_TX_PIN = 0;
@@ -21,9 +21,9 @@ constexpr uint32_t SENSOR_BAUD = 115200;
 SDF04D sensor(SENSOR_SERIAL, SENSOR_ID, SENSOR_DE_RE_PIN);
 
 void setup() {
-  Serial.begin(115200); // USB connection to PC (Serial Monitor)
+  Serial.begin(115200);  // USB connection to PC (Serial Monitor)
   while (!Serial && millis() < 3000);
-  
+
   Serial.println("\n--- Siman SDF-04D Laser Distance Sensor 10Hz Distance Reader ---");
 
 #if defined(ARDUINO_ARCH_RP2040) || defined(ARDUINO_ARCH_RP2350) || defined(ARDUINO_RASPBERRY_PI_PICO)
@@ -38,7 +38,7 @@ void setup() {
 }
 
 void loop() {
-    int32_t dist = sensor.readDistanceBlocking(200); // Read distance blocking style (200ms timeout)
+  int32_t dist = sensor.readDistanceBlocking(200);  // Read distance blocking style (200ms timeout)
   if (dist == -1) {
     Serial.println("Error: Timeout / No response");
   } else if (dist == 65535) {
@@ -49,5 +49,5 @@ void loop() {
     Serial.println(" mm");
   }
 
-  delay(100); // 10Hz polling (100ms interval)
+  delay(100);  // 10Hz polling (100ms interval)
 }
