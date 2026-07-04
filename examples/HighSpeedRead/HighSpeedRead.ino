@@ -1,82 +1,57 @@
 /**
  * @file HighSpeedRead.ino
- * @brief SDF-04D Laser Distance Sensor (RS485) 1kHz High-Speed Reading with Value Change Rate
+ * @brief High-Speed 1kHz Reading, Sampling Rate & Value Change Verification.
  *
- * Target Hardware: Raspberry Pi Pico (RP2040/RP2350)
- * Interface: Waveshare Pico-2CH-RS485
- *
- * This sketch reads the sensor at 1kHz (230400 bps) and calculates:
- * 1. Sampling Rate (Hz): Number of successful Modbus responses received per second.
- * 2. Distance Change Rate (Hz): Number of times the measured distance value actually
- *    changed per second. This reveals the sensor's physical internal update rate when moved.
+ * Polls the sensor at 1kHz using fixed ID 1 and 230400 bps (no auto-scan).
+ * Prints the latest distance at 10Hz and logs statistics once per second:
+ *   1. Sampling Rate (Hz) - Successful Modbus responses received.
+ *   2. Distance Value Change Rate (Hz) - Physical value updates when the sensor is moved.
  */
 
 #include <SDF04D.h>
 
-// --- Configuration ---
-// Using Channel 0 (GP0/GP1) -> Serial1
-#define RS485_SERIAL Serial1
-#define RS485_TX_PIN 0
-#define RS485_RX_PIN 1
-#define RS485_DE_RE_PIN -1  // Auto flow control on Waveshare board
-#define SENSOR_ADDRESS 0x01
-#define BAUD_RATE 230400  // High-speed baud rate
+#define SENSOR_SERIAL Serial1
+constexpr int SENSOR_DE_RE_PIN = -1; // -1 for transceivers with automatic direction control
 
-SDF04D sensor(RS485_SERIAL, RS485_DE_RE_PIN, SENSOR_ADDRESS);
+// Pico-specific custom pins (Ignored on AVR Mega, ESP32, SAMD, Teensy etc.)
+constexpr int SENSOR_TX_PIN = 0;
+constexpr int SENSOR_RX_PIN = 1;
 
-// Timing variables for 1kHz loop (microsecond resolution)
+// Configuration for 1kHz operations (Must be 230400 or 256000 bps)
+constexpr uint8_t SENSOR_ID = 1;
+constexpr uint32_t SENSOR_BAUD = 256000;
+
+SDF04D sensor(SENSOR_SERIAL, SENSOR_ID, SENSOR_DE_RE_PIN);
+
+// Timing variables for 1kHz polling (microsecond resolution)
 uint32_t lastRequestMicros = 0;
-const uint32_t intervalMicros = 1000;  // 1000us = 1ms (1kHz)
+constexpr uint32_t intervalMicros = 1000;  // 1000us = 1ms (1kHz)
 
-// Statistics variables
-uint32_t hzCounter = 0;
-uint32_t valueChangeCounter = 0;  // Counter for physical value updates
+// Statistics trackers
+uint32_t successfulPackets = 0;
+uint32_t valueChanges = 0;
 uint32_t lastStatsMillis = 0;
 uint32_t lastPrintMillis = 0;
 
 uint16_t latestDistance = 0;
-uint16_t previousDistance = 0;  // Tracks the previous distance value
+uint16_t previousDistance = 0;
 bool hasNewData = false;
 
 void setup() {
-  Serial.begin(115200);
-  while (!Serial && millis() < 3000) {
-    // Wait for USB Serial
-  }
-  Serial.println("\n--- Siman SDF-04D 1kHz High-Speed & Value Change Demo (230400 bps) ---");
+  Serial.begin(115200); // USB connection to PC (Serial Monitor)
+  while (!Serial && millis() < 3000); // Wait up to 3s for Serial Monitor
+  
+  Serial.println("\n--- Siman SDF-04D Laser Distance Sensor 1kHz High-Speed Reader ---");
 
-  // Configure UART pins for RP2040/RP2350
-  RS485_SERIAL.setTX(RS485_TX_PIN);
-  RS485_SERIAL.setRX(RS485_RX_PIN);
-  RS485_SERIAL.begin(BAUD_RATE);
+#if defined(ARDUINO_ARCH_RP2040) || defined(ARDUINO_ARCH_RP2350) || defined(ARDUINO_RASPBERRY_PI_PICO)
+  SENSOR_SERIAL.setTX(SENSOR_TX_PIN);
+  SENSOR_SERIAL.setRX(SENSOR_RX_PIN);
+#endif
 
+  SENSOR_SERIAL.begin(SENSOR_BAUD);
   sensor.begin();
 
-  // Verify connection by reading version and serial number
-  uint16_t version = 0;
-  uint32_t serialNum = 0;
-  Serial.print("Connecting to sensor at ");
-  Serial.print(BAUD_RATE);
-  Serial.println(" bps...");
-
-  if (sensor.readModuleInfo(version, serialNum)) {
-    Serial.println("Sensor Connected Successfully!");
-    Serial.print("  Software Version: V");
-    Serial.print((version >> 8) & 0xFF);
-    Serial.print(".");
-    Serial.println(version & 0xFF, HEX);
-    Serial.print("  Serial Number: ");
-    Serial.println(serialNum);
-  } else {
-    Serial.println("\n[ERROR] Failed to connect to sensor.");
-    Serial.println("Please run the Broadcast Configuration Test first if needed.");
-    while (1) {
-      delay(1000);
-    }
-  }
-
-  Serial.println("\nStarting 1kHz measurement loop...");
-  Serial.println("Move the sensor quickly to observe the Distance Change Rate (Hz)!");
+  Serial.println("System Ready. Starting 1kHz loop.");
   lastRequestMicros = micros();
   lastStatsMillis = millis();
   lastPrintMillis = millis();
@@ -85,36 +60,35 @@ void setup() {
 void loop() {
   uint32_t currentMicros = micros();
 
-  // 1. Send distance request every 1000 microseconds (1kHz)
+  // 1. Periodically send a distance request every 1ms
   if (currentMicros - lastRequestMicros >= intervalMicros) {
     lastRequestMicros += intervalMicros;
-    sensor.requestDistance();
+    sensor.requestDistance(); // Non-blocking write
   }
 
-  // 2. Poll serial port for incoming response
+  // 2. Poll serial buffer for incoming response frame
   uint16_t dist = 0;
-  SDF04D::State state = sensor.getDistanceProcess(dist);
+  SDF04D::State state = sensor.getDistanceProcess(dist); // Non-blocking read
 
   if (state == SDF04D::STATE_SUCCESS) {
-    hzCounter++;
+    successfulPackets++;
 
-    // Count a value change only if the distance value actually changes
-    // We ignore transitions to/from out-of-range (0xFFFF) for cleaner statistics
+    // Count physical data changes (ignore transitions to/from out-of-range 65535)
     if (dist != previousDistance && dist != 0xFFFF && previousDistance != 0xFFFF) {
-      valueChangeCounter++;
+      valueChanges++;
     }
     previousDistance = dist;
     latestDistance = dist;
     hasNewData = true;
   }
 
-  // 3. Print latest distance at 10Hz (every 100ms) to avoid USB Serial congestion
+  // 3. Print latest distance to PC at 10Hz to avoid USB Serial congestion
   uint32_t currentMillis = millis();
   if (currentMillis - lastPrintMillis >= 100) {
     lastPrintMillis = currentMillis;
     if (hasNewData) {
       if (latestDistance == 0xFFFF) {
-        Serial.println("Distance: Out of range (0xFFFF)");
+        Serial.println("Distance: Out of range (65535)");
       } else {
         Serial.print("Distance: ");
         Serial.print(latestDistance);
@@ -124,20 +98,20 @@ void loop() {
     }
   }
 
-  // 4. Calculate and print actual loop statistics every 1 second (1000ms)
+  // 4. Calculate and log actual loop statistics once per second
   if (currentMillis - lastStatsMillis >= 1000) {
     uint32_t elapsed = currentMillis - lastStatsMillis;
-    float actualHz = (hzCounter * 1000.0) / elapsed;
-    float changeHz = (valueChangeCounter * 1000.0) / elapsed;
+    float samplingHz = (successfulPackets * 1000.0) / elapsed;
+    float dataChangeHz = (valueChanges * 1000.0) / elapsed;
 
     Serial.print(">> [STATS] Sampling Rate: ");
-    Serial.print(actualHz, 1);
-    Serial.print(" Hz | Distance Change Rate: ");
-    Serial.print(changeHz, 1);
+    Serial.print(samplingHz, 1);
+    Serial.print(" Hz | Distance Value Change Rate: ");
+    Serial.print(dataChangeHz, 1);
     Serial.println(" Hz");
 
-    hzCounter = 0;
-    valueChangeCounter = 0;
+    successfulPackets = 0;
+    valueChanges = 0;
     lastStatsMillis = currentMillis;
   }
 }
