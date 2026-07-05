@@ -46,6 +46,20 @@ void setup() {
   } else {
     Serial.println("[-] Error: Sensor did not reply. Address change failed.");
   }
+
+  Serial.print("TX: ");
+  for (int i = 0; i < sensor.getLastTxLength(); i++) {
+    if (sensor.getLastTxBuffer()[i] < 0x10) Serial.print("0");
+    Serial.print(sensor.getLastTxBuffer()[i], HEX);
+    Serial.print(" ");
+  }
+  Serial.print("| RX: ");
+  for (int i = 0; i < sensor.getLastRxLength(); i++) {
+    if (sensor.getLastRxBuffer()[i] < 0x10) Serial.print("0");
+    Serial.print(sensor.getLastRxBuffer()[i], HEX);
+    Serial.print(" ");
+  }
+  Serial.println();
 }
 
 void loop() {

@@ -162,6 +162,22 @@ void loop() {
 // Helper UI Functions
 // ==========================================
 
+void printTxRx() {
+  Serial.print("TX: ");
+  for (int i = 0; i < sensor.getLastTxLength(); i++) {
+    if (sensor.getLastTxBuffer()[i] < 0x10) Serial.print("0");
+    Serial.print(sensor.getLastTxBuffer()[i], HEX);
+    Serial.print(" ");
+  }
+  Serial.print("| RX: ");
+  for (int i = 0; i < sensor.getLastRxLength(); i++) {
+    if (sensor.getLastRxBuffer()[i] < 0x10) Serial.print("0");
+    Serial.print(sensor.getLastRxBuffer()[i], HEX);
+    Serial.print(" ");
+  }
+  Serial.println();
+}
+
 void clearSerialBuffer() {
   delay(10);  // Small wait for any trailing characters
   while (Serial.available() > 0) {
@@ -274,6 +290,7 @@ void executeAutoScan() {
 
     // Broadcast Scan (uses 0xFF)
     int16_t addr = sensor.readSlaveAddressBroadcast();
+    printTxRx();
 
     if (addr != -1 && addr >= 1 && addr <= 247) {
       Serial.println("\n[+] FOUND!");
@@ -310,6 +327,7 @@ void readDistanceOnce() {
   Serial.println("...");
 
   int32_t dist = sensor.readDistanceBlocking(200);
+  printTxRx();
   if (dist == -1) {
     Serial.println("[-] Result: TIMEOUT / No response.");
   } else if (dist == 65535) {
@@ -327,6 +345,7 @@ void readSoftwareVersion() {
   Serial.println("...");
 
   int32_t version = sensor.readSoftwareVersion();
+  printTxRx();
   if (version != -1) {
     Serial.print("[+] Firmware Version: V");
     Serial.print((version >> 8) & 0xFF);
@@ -343,6 +362,7 @@ void readSerialNumber() {
   Serial.println("...");
 
   int64_t serialNum = sensor.readSerialNumber();
+  printTxRx();
   if (serialNum != -1) {
     Serial.print("[+] Serial Number: ");
     Serial.print((uint32_t)serialNum);  // Display in decimal (MCU/Manual style)
@@ -360,6 +380,7 @@ void readEEPROMBaudRate() {
   Serial.println("...");
 
   int32_t val = sensor.readBaudRate();
+  printTxRx();
   if (val != -1) {
     Serial.print("[+] EEPROM Baud Rate: ");
     Serial.print(val);
@@ -376,7 +397,9 @@ void executeAddressChange(uint8_t newAddr) {
   Serial.print(newAddr);
   Serial.println("]");
 
-  if (sensor.setSlaveAddress(newAddr)) {
+  bool success = sensor.setSlaveAddress(newAddr);
+  printTxRx();
+  if (success) {
     Serial.println("[+] Success: Sensor returned ACK. Address updated successfully.");
     targetID = newAddr;  // Sync Target ID
   } else {
@@ -391,7 +414,9 @@ void executeBaudRateChange(uint32_t targetBaud) {
   Serial.print(targetBaud);
   Serial.println(" bps]");
 
-  if (sensor.setBaudRate(targetBaud)) {
+  bool success = sensor.setBaudRate(targetBaud);
+  printTxRx();
+  if (success) {
     Serial.println("[+] Success: Sensor returned ACK. Baud configured.");
 
     // Automatically reinitialize local port to maintain connection sync
@@ -415,7 +440,9 @@ void executeFactoryReset() {
   Serial.print(targetID);
   Serial.println("]");
 
-  if (sensor.factoryReset()) {
+  bool success = sensor.factoryReset();
+  printTxRx();
+  if (success) {
     Serial.println("[+] Success: Sensor returned ACK and reset to factory defaults.");
 
     // Auto-align local MCU parameters: Defaults to ID 1, 115200 bps
