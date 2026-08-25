@@ -1,31 +1,49 @@
-# Siman_SDF-04D_RS485_Arduino
+# DTOFLaserSensor_RS485
 
-レーザー測距センサ(シングルポイントLiDAR) Siman SDF-04D(RS485) を Arduino 環境から制御・設定するためのライブラリです。
+RS485 (Modbus RTU) 接続で**最大1kHz**の高速読み出しができる、4mクラスのDTOF(Direct Time-of-Flight)レーザー測距センサ(シングルポイントLiDAR)用 Arduino ライブラリです。
 
-* [製品紹介ページ (SDF-04D)](https://www.siman.asia/en/index.php?c=show&id=134)
-* [メーカー公式マニュアル (PDF)](https://www.siman.asia/uploadfile/202511/8d5d692d50b1656.pdf) (ローカル複製: [SDF-04D_Manual_202511.pdf](SDF-04D_Manual_202511.pdf))
+キーエンス LR-TB2000 のような産業用レーザー測距センサの**低コストな代替**として使うことを狙っています(RS485直結・1kHz・IP67)。
 
-## 動作確認環境
-本ライブラリの開発および実機テストは以下の環境で実施しています。
-* マイコンボード: Raspberry Pi Pico (RP2040)
-* RS485シールド: Waveshare Pico-2CH-RS485
-* センサファームウェア: V3.1
+## 対応センサ
 
-※本ライブラリはArduino標準の Stream クラスを利用しているため、通常の HardwareSerial だけでなく、汎用の SoftwareSerial やRP2040/RP2350の SerialPIO など、Arduino環境のシリアル通信にそのまま適用可能です。
+同一のModbusプロトコルで動作する、以下のOEM群(と推測される)センサモジュールに対応します。
+
+| ブランド / 型番 | 状態 | 備考 |
+| :--- | :--- | :--- |
+| **Siman SDF-04D** | ✅ 実機検証済み | 開発に使用した個体(FW V3.1) |
+| **Surertech BT08M-RS485** | ✅ 仕様書が実機と一致 | 仕様書 V3.0 が最も信頼できる資料([下記](#リファレンス資料)) |
+| **BOJKE BLR-4000-485** | ✅ 実機で動作確認 | マニュアルは未発見 |
+
+これらは仕様・レジスタマップ・実機挙動の一致から同一モジュールのOEM品と推測されます(確証はありません)。同系のセンサをお持ちで動作した/しなかった場合は Issue で報告歓迎です。
+
+## 主な機能
+
+* 同期(ブロッキング)・非同期(ノンブロッキング)両対応の距離読み出し — 非同期APIで **1kHz 読み出し可能**
+* ボーレート・スレーブアドレスの設定、ブロードキャストによる自動探索(AutoScan)、ファクトリーリセット
+* Arduino 標準の `Stream` ベース — `HardwareSerial` / `SoftwareSerial` / RP2040の `SerialPIO` で動作
+* DE/RE 手動制御・自動方向制御トランシーバの両対応、エコーバック除去、ノイズ再同期付きパーサ
+* AVR (Mega 2560) / RP2040 / ESP32 / UNO R4 でCIによるコンパイル検証、ホスト側ユニットテスト付き
+
+## リファレンス資料
+
+* 📘 **[通信プロトコル仕様 (docs/PROTOCOL.md)](docs/PROTOCOL.md)** — レジスタマップ・全コマンド例(CRC検算済み)・マニュアル正誤表。**開発時にPDFマニュアルを読む必要はありません**
+* 同梱PDF: [Surertech BT08M-RS485 Specification V3.0](Surertech_BT08M-RS485.pdf)(**最も信頼できる資料**。実機挙動と最もよく一致) / [Siman版マニュアル](SDF-04D_Manual_202511.pdf)(誤り多数・参照非推奨)
+* [Siman 製品ページ (SDF-04D)](https://www.siman.asia/en/index.php?c=show&id=134) / [Surertech ページ (BT08M-RS485)](http://www.surertech.com)
 
 ## センサ基本仕様
-メーカー公表の製品仕様です。
+
+Surertech BT08M-RS485 Specification V3.0 に基づきます。
+
 * **測定原理**: Direct Time-of-Flight (DTOF)
-* **光源**: 660nm 赤色可視光レーザー (Class 2)
-* **測定範囲**: 0.05m 〜 4m
-* **繰り返し精度**: ±5mm
-* **測定周波数 (内部更新周期)**: 1Hz 〜 1kHz (デフォルト 100Hz)
+* **光源**: 660nm 赤色可視光レーザー (Class 1)
+* **測定範囲**: 0.05m 〜 4m (反射率 10%〜80%)
+* **繰り返し精度**: 5mm (精度 ±5mm @2σ)
+* **測定周波数 (内部更新周期)**: 最大 1000Hz
 * **動作電源**: 9V 〜 30V DC
-* **消費電力**: 0.6W 以下 (平均電流 25mA @ 24VDC)
+* **消費電力**: 0.5W (平均電流 20mA @ 24VDC)
 * **保護等級**: IP67
 
 ## 接続と配線
-マニュアルで定義されているピン配列と配線仕様です。
 
 | ピン番号 | 信号名 | 配線色 | 接続先 |
 | :---: | :--- | :--- | :--- |
@@ -34,97 +52,113 @@
 | **3** | **485B** | 黒線 (Black) | RS485 B端子へ |
 | **4** | **485A** | 白線 (White) | RS485 A端子へ |
 
-*※注意：RS485は差動通信のためGND未接続でも動作することはありますが、同相電圧（コモンモード電圧）が許容範囲を超えて通信が不安定になるのを防ぐため、外部電源のマイナス極とトランシーバのGNDは共通接続することを推奨します。*
+*※注意: RS485は差動通信のためGND未接続でも動作することはありますが、同相電圧(コモンモード電圧)が許容範囲を超えて通信が不安定になるのを防ぐため、外部電源のマイナス極とトランシーバのGNDは共通接続することを推奨します。*
 
----
+## クイックリファレンス
 
-## センサ仕様 (ファームウェア V3.1 時点)
+レジスタマップの要点(詳細は [docs/PROTOCOL.md](docs/PROTOCOL.md)):
 
-マニュアル（PDF）の記載から一部レジスタ配置が変更されています。
+| アドレス | 内容 | FC | 補足 |
+| :---: | :--- | :---: | :--- |
+| `0x0000` | 測定距離 (mm) | 04 | 測定不可・範囲外時は `65535` |
+| `0x0001` | ボーレート | 03/06 | 設定値 = bps ÷ 100 |
+| `0x0002` | スレーブアドレス | 03/06 | 1〜247、デフォルト `1` |
+| `0x0004` | バージョン | 03 | 例: `0x0100` = V1.0 |
+| `0x0005`〜`0x0007` | シリアル番号 | 03 | 6バイト (48ビット) |
+| `0x000F` | ファクトリーリセット | 06 | `0x0001` 書き込みで初期化 |
 
-### 1. レジスタマップ
+* 設定変更(アドレス・ボーレート・リセット)は **ACK受信直後に即時反映**され、**電源を切っても保持**されます。
+* 使用可能なボーレートは **9600 / 19200 / 38400 / 57600 / 115200 (デフォルト) / 230400 / 256000 bps** の7種類。マニュアルに記述のある 460800 bps は**実機では無視されます**。
+* 1kHz 読み出しには 230400 bps 以上が必要です。
 
-| 物理アドレス | マニュアル上の定義 | **実機 (V3.1) の定義** | 意味・単位 |
-| :---: | :--- | :--- | :--- |
-| **`0x0000`** | 測定距離 (Distance) | **測定距離 (Distance)** | 単位: mm。測定不可・範囲外時は `65535` |
-| **`0x0001`** | スレーブアドレス (Address) | **ボーレート設定 (Baud Rate)** | 設定値 = 実際の値 ÷ 100 (例: 1152 = 115200) |
-| **`0x0002`** | 予備 (Reserved) | **スレーブアドレス (Address)** | デフォルト: `1` (設定範囲: `1-247`) |
-| **`0x0003`** | ボーレート設定 (Baud Rate) | **予備 (Reserved)** | 使用しません |
-| **`0x0004`** | バージョン (Version) | **バージョン (Version)** | 例: `0x0301` = V3.1 |
-| **`0x0005`〜`0x0006`** | シリアル番号 (SN) | **シリアル番号 (SN)** | 4バイト値 |
-| **`0x000F`** | リセット (Factory Reset) | **リセット (Factory Reset)** | `0x0001` を書き込むと工場出荷設定に初期化 |
+## インストールと使い方
 
-### 2. 設定の即時反映
-アドレス変更、ボーレート変更、工場出荷初期化（ファクトリーリセット）の各設定変更は、書き込み完了応答（ACK）を受信した直後に即時反映されます（電源の再投入は不要です）。
+`libraries/` フォルダに本リポジトリを配置し、`#include <DTOFLaserSensor_RS485.h>` でインクルードします。
 
-### 3. 使用可能なボーレートと上限
-センサ側で設定可能なボーレートは以下の5種類です。
-* **9600, 19200, 115200 (デフォルト), 230400, 256000 bps**
+```cpp
+#include <DTOFLaserSensor_RS485.h>
 
-※マニュアルには 460800 bps の記述がありますが、実機 (V3.1) では 460800 bps の書き込み要求は無視されるため、設定可能な実質の上限速度は **256000 bps** となります。
+DTOFLaserSensor sensor(Serial1, 1, -1);  // (シリアルポート, スレーブID, DE/REピン)
 
----
+void setup() {
+  Serial1.begin(115200);
+  sensor.begin(115200);   // シリアル速度を渡す(エコーバック処理に使用)
+}
+
+void loop() {
+  int32_t dist = sensor.readDistanceBlocking(200);
+  if (dist >= 0) { /* dist mm。65535 は範囲外 */ }
+}
+```
 
 ## クラスAPI
 
 ```cpp
-SDF04D(Stream &serial, uint8_t slaveAddress = 0x01, int deRePin = -1);
+DTOFLaserSensor(Stream &serial, uint8_t slaveAddress = DTOFLaserSensor::ADDR_DEFAULT, int deRePin = -1);
 ```
-* `serial`: 使用する `HardwareSerial` または `SoftwareSerial`（RP2040では PIO駆動）などの `Stream` インスタンス
-* `slaveAddress`: センサのModbusスレーブアドレス
-* `deRePin`: RS485 送受信制御 (DE/RE) ピン。自動フロー制御回路がある場合は `-1`
 
-### メソッド
+* `serial`: `HardwareSerial` / `SoftwareSerial` / `SerialPIO` などの `Stream` インスタンス
+* `slaveAddress`: 通信対象のスレーブアドレス(1〜247、または `DTOFLaserSensor::ADDR_BROADCAST`)
+* `deRePin`: RS485 送受信制御 (DE/RE) ピン。自動方向制御回路がある場合は `-1`
 
-* **`void begin()`**
-  ピンモードの初期化を行います。
-* **`void requestDistance()`**
-  距離測定要求を非同期で送信します。
-* **`State getDistanceProcess(uint16_t &distance)`**
-  応答バッファを監視して距離（mm）を取得します。
-* **`int32_t readDistanceBlocking(uint32_t timeoutMs = 200)`**
-  同期的に距離を取得します（通信失敗時は `-1`、測定不可時は `65535`）。
-* **`bool setSlaveAddress(uint8_t newAddress)`**
-  スレーブアドレスを変更します（成功時、内部保持のアドレスも同期）。
-* **`int16_t readSlaveAddressBroadcast()`**
-  マイコンとセンサが1対1で接続されている場合のみ、ブロードキャストアドレス（0xFF）を使用して現在のスレーブアドレスを読み出します（複数台が同一バス上に接続されている場合は、応答データが衝突するため使用できません）。
-* **`bool setBaudRate(uint32_t newBaudRate)`**
-  ボーレートを変更します。
-* **`int32_t readBaudRate()`**
-  設定されているボーレート（bps）を取得します。
-* **`int32_t readSoftwareVersion()`**
-  ソフトウェアバージョンを取得します。
-* **`int64_t readSerialNumber()`**
-  シリアル番号を10進数で取得します。
-* **`bool factoryReset()`**
-  工場出荷設定（アドレス1、115200 bps）にリセットします。
+### 初期化
 
----
+* **`void begin(uint32_t serialBaud = 115200)`** — ピンモード初期化と現在のシリアル速度の通知。ポート自体の `begin()` はスケッチ側で行ってください。
+
+### 距離測定
+
+* **`int32_t readDistanceBlocking(uint32_t timeoutMs = 200)`** — 同期読み出し。通信失敗時 `-1`、測定不可時 `65535`
+* **`void requestDistance()`** — 非同期の測定要求送信(1kHz 読み出し用)
+* **`State getDistanceProcess(uint16_t &distance)`** — 非同期応答のポーリング。完了イベント(`STATE_SUCCESS` 等)は**完了した瞬間の1回だけ**返り、以降は次の要求まで `STATE_IDLE` を返します
+* **`void setTimeout(uint32_t ms)`** — 非同期APIのタイムアウト設定(デフォルト 200ms)
+* **`State getLastResult()`** — 非同期APIの直近の完了結果
+
+### 設定の読み出し
+
+* **`int32_t readBaudRate()`** / **`int32_t readSoftwareVersion()`** / **`int64_t readSerialNumber()`** — 各値の読み出し(失敗時 `-1`)
+* **`bool readModuleInfo(uint16_t &version, int64_t &serialNumber)`** — バージョンとシリアル番号をまとめて取得
+* **`int16_t readSlaveAddressBroadcast()`** — 1:1接続時のみ、ブロードキャスト(0xFF)で現在のIDを読み出し
+
+### 設定の書き込み(センサへの書き込みを伴う)
+
+* **`bool setSlaveAddress(uint8_t newAddress)`** — スレーブIDの変更。成功時は内部キャッシュも同期
+* **`bool setBaudRate(uint32_t bps)`** / **`bool setBaudRate(BaudRate baud)`** — ボーレート変更。成功後はスケッチ側でポートを新速度で再初期化してください
+* **`bool factoryReset()`** — 工場出荷設定(ID:1、115200bps)へリセット
+
+### ローカル状態の操作(通信を伴わない)
+
+* **`bool setTargetAddress(uint8_t address)`** — **通信対象IDの切り替え(キャッシュのみ変更)**。バス上の別のセンサに話しかける場合はこちらを使用(`setSlaveAddress` はセンサ自体を書き換えます)
+* **`void setCurrentBaudRate(uint32_t baud)`** — スケッチ側でポート速度を変えた際にライブラリへ通知
+* **`uint8_t getSlaveAddress()`** / **`uint32_t getCurrentBaudRate()`** — キャッシュ値の取得
+* **`getLastTxBuffer()/getLastTxLength()/getLastRxBuffer()/getLastRxLength()`** — デバッグ用の直前送受信フレーム
 
 ## サンプルコード
 
-* **[AutoScan.ino](examples/AutoScan/AutoScan.ino)**: マイコンとセンサが1対1で接続されている場合に、不明なセンサのスレーブIDと通信ボーレートを自動で探索して表示します。
-* **[WriteAddress.ino](examples/WriteAddress/WriteAddress.ino)**: 指定のID宛てに新しいスレーブIDを書き込みます。
-* **[WriteBaudRate.ino](examples/WriteBaudRate/WriteBaudRate.ino)**: 指定のID宛てに新しいボーレートを書き込みます。
-* **[ReadDistance.ino](examples/ReadDistance/ReadDistance.ino)**: 距離を10Hzで読み出す基本的なサンプルです。デフォルトでは工場出荷時の設定（ID:1, 115200 bps）を想定しています。
-* **[PicoPIO_HighSpeedRead.ino](examples/PicoPIO_HighSpeedRead/PicoPIO_HighSpeedRead.ino)**: RP2040/RP2350専用。Picoコア独自の `SerialPIO` を用いて 1kHz (1ms周期) のノンブロッキング高速測距を行い、実際のサンプリングレート（Hz）や測定値の変化頻度を表示する検証用スケッチです。
-  * [SerialPIO](https://arduino-pico.readthedocs.io/en/latest/piouart.html) を利用すれば、1つのPIOブロックから最大2つの双方向シリアルポートを追加可能です。隣接していない離れたピンであっても、TX/RXとして柔軟に割り当てることができます。
-* **[InteractiveConfig.ino](examples/InteractiveConfig/InteractiveConfig.ino)**: シリアル経由で各種設定や読み出しを対話型に行うユーティリティです。
+* **[ReadDistance](examples/ReadDistance/ReadDistance.ino)**: 距離を10Hzで読み出す基本サンプル(工場出荷設定 ID:1, 115200bps 想定)
+* **[HighSpeedRead](examples/HighSpeedRead/HighSpeedRead.ino)**: 非同期APIによる1kHz読み出しと実効サンプリングレート計測
+* **[PicoPIO_HighSpeedRead](examples/PicoPIO_HighSpeedRead/PicoPIO_HighSpeedRead.ino)**: RP2040/RP2350専用。[SerialPIO](https://arduino-pico.readthedocs.io/en/latest/piouart.html) を使った1kHz読み出し
+* **[AutoScan](examples/AutoScan/AutoScan.ino)**: 1:1接続で未知のセンサのID・ボーレートを自動探索
+* **[AutoScan_RS485_Module](examples/AutoScan_RS485_Module/AutoScan_RS485_Module.ino)**: 汎用RS485モジュール(DE/REピン手動制御)での自動探索
+* **[WriteAddress](examples/WriteAddress/WriteAddress.ino)** / **[WriteBaudRate](examples/WriteBaudRate/WriteBaudRate.ino)**: ID・ボーレートの書き込みユーティリティ
+* **[InteractiveConfig](examples/InteractiveConfig/InteractiveConfig.ino)**: シリアルモニタから対話的に設定・読み出しを行うツール
 
----
+このほか [extras/HardwareTest](extras/HardwareTest/HardwareTest.ino) に、プロトコル仕様の未検証項目(FC03の可否、38400/57600bps、460800の無視)を実機で一括確認する検証スケッチがあります。
 
-## 公式マニュアルにおける表記ゆれ・矛盾点
-公式マニュアル（`202511` 版 PDF）に記載されている情報と、実機仕様および公式サイトの商品紹介ページにおける主な相違点・曖昧な表現のまとめです。
+## 動作確認環境
 
-* **製品型番の表記揺れ (SDF-04D / SDF04-R)**:
-  マニュアル内では RS485 (Modbus) 版モデル名が **`SDF-04D`**（スイッチ出力版は `SDF-04PN`）と表記されていますが、メーカー公式サイトの商品紹介ページでは **`SDF04-R`**（スイッチ出力版は `SDF04-PN`）と表記されており、呼称が一貫していません。
-* **動作電圧の表記揺れ**:
-  ピン定義の箇所では **`9-30V`** と記載されていますが、仕様説明の別ページでは **`10V-30V`** や **`12V-30V`** と書かれている箇所があり一貫していません。
-* **GNDの曖昧な表記 (色の翻訳漏れ)**:
-  ピン配列の定義表において、GND の横に **`GND( Lan )`** という表記がありますが、これは中国語の「藍 (Lán：青)」のピンインがそのまま英訳マニュアルに露出してしまったためと考えられます（実際の配線色は青です）。
-* **レーザークラスの表記揺れ (Class 1 / Class 2)**:
-  マニュアル内の警告セクションでは **Class 1**（通常使用において安全）と記載されている一方で、仕様表や注意事項のセクションでは **Class 2**（のぞきこまないこと）と記載されており、レーザーの安全性クラスが一貫していません。
-* **レジスタマップの食い違い**:
-  マニュアル（PDF）のレジスタ定義と、実機ファームウェア（V3.1）では、ボーレートとスレーブアドレスのアドレス定義が完全に逆転して入れ替わっています。
-* **ボーレートの上限**:
-  マニュアルには `460800 bps`（設定値 `4608`）の記載がありますが、実機 V3.1 ではこの要求を無視して元の速度を維持するため、設定可能な最高速度は **256000 bps** となります。
+* マイコンボード: Raspberry Pi Pico (RP2040) + Waveshare Pico-2CH-RS485
+* センサ: Siman SDF-04D (FW V3.1)、BOJKE BLR-4000-485
+* コンパイル検証: AVR (Mega 2560) / RP2040 / ESP32 / UNO R4(CIで継続実行)
+
+## 開発者向け
+
+* **ホスト側ユニットテスト**: `test/host/` にCRC・フレームパーサ・同期/非同期フローのテストがあります。
+  ```bash
+  cd test/host && g++ -std=c++11 -Wall -Wextra -I arduino_stub -I ../../src test_protocol.cpp -o test_protocol && ./test_protocol
+  ```
+* **CI**: GitHub Actions で4アーキテクチャの全サンプルコンパイルとホストテストを実行します。
+* **設計資料**: [docs/PROTOCOL.md](docs/PROTOCOL.md)(プロトコル仕様)、[docs/MANUAL_DIFF.md](docs/MANUAL_DIFF.md)(マニュアル差分調査の記録)、[docs/UNIVERSAL_LIBRARY_PROPOSAL.md](docs/UNIVERSAL_LIBRARY_PROPOSAL.md)(異なるレジスタマップの機種へ拡張する場合の構想)
+
+## ライセンス
+
+[MIT License](LICENSE)
