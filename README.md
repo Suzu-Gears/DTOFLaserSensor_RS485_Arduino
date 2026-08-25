@@ -39,7 +39,7 @@ RS485 (Modbus RTU) 接続で**最大1kHz**の高速読み出しができる、4m
 
 * 📘 **[通信プロトコル仕様 (docs/PROTOCOL.md)](docs/PROTOCOL.md)** — レジスタマップ・全コマンド例(CRC検算済み)・マニュアル正誤表。**開発時にPDFマニュアルを読む必要はありません**
 * 同梱PDF: [Surertech BT08M-RS485 Specification V3.0](Surertech_BT08M-RS485.pdf)(**最も信頼できる資料**。実機挙動と最もよく一致) / [Siman版マニュアル](SDF-04D_Manual_202511.pdf)(誤り多数・参照非推奨)
-* [Siman 製品ページ (SDF-04D)](https://www.siman.asia/en/index.php?c=show&id=134) / [Surertech ページ (BT08M-RS485)](http://www.surertech.com)
+* [Siman 製品ページ (SDF-04D)](https://www.siman.asia/en/index.php?c=show&id=134) / [Surertech 製品ページ (BT08M / Black Tortoise シリーズ)](https://en.surertech.cn/producs_5/23.html)
 
 ## センサ基本仕様
 
