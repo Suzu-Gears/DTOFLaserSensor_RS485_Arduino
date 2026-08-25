@@ -1,0 +1,12 @@
+# Editor / IDE
+.vscode/
+
+# Local reference material (not part of the library)
+ref/
+BOJKE*.pdf
+
+# Build artifacts
+build/
+*.bin
+*.uf2
+*.elf
