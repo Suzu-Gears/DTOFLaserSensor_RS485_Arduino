@@ -5,7 +5,7 @@
  * Reads distance measurements at 10Hz using fixed ID 1 and 115200 bps (no auto-scan).
  */
 
-#include <SDF04D.h>
+#include <DTOFLaserSensor_RS485.h>
 
 #define SENSOR_SERIAL Serial1
 constexpr int SENSOR_DE_RE_PIN = -1;  // -1 for transceivers with automatic direction control
@@ -18,13 +18,13 @@ constexpr int SENSOR_RX_PIN = 1;
 constexpr uint8_t SENSOR_ID = 1;
 constexpr uint32_t SENSOR_BAUD = 115200;
 
-SDF04D sensor(SENSOR_SERIAL, SENSOR_ID, SENSOR_DE_RE_PIN);
+DTOFLaserSensor sensor(SENSOR_SERIAL, SENSOR_ID, SENSOR_DE_RE_PIN);
 
 void setup() {
   Serial.begin(115200);  // USB connection to PC (Serial Monitor)
   while (!Serial && millis() < 3000);
 
-  Serial.println("\n--- Siman SDF-04D Laser Distance Sensor 10Hz Distance Reader ---");
+  Serial.println("\n--- DTOF Laser Distance Sensor 10Hz Distance Reader ---");
 
 #if defined(ARDUINO_ARCH_RP2040) || defined(ARDUINO_ARCH_RP2350) || defined(ARDUINO_RASPBERRY_PI_PICO)
   SENSOR_SERIAL.setTX(SENSOR_TX_PIN);
@@ -32,7 +32,7 @@ void setup() {
 #endif
 
   SENSOR_SERIAL.begin(SENSOR_BAUD);
-  sensor.begin();
+  sensor.begin(SENSOR_BAUD);
 
   Serial.println("System Ready. Starting loop.");
 }

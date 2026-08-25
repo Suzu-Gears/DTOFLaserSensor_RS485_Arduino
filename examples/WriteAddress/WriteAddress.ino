@@ -5,7 +5,7 @@
  * Configured with hardcoded current ID/baud rate parameters.
  */
 
-#include <SDF04D.h>
+#include <DTOFLaserSensor_RS485.h>
 
 #define SENSOR_SERIAL Serial1
 constexpr int SENSOR_DE_RE_PIN = -1;  // -1 for transceivers with automatic direction control
@@ -21,11 +21,11 @@ constexpr uint32_t CURRENT_BAUD = 115200;
 constexpr uint8_t CURRENT_ID = 1;
 constexpr uint8_t NEW_ID = 5;
 
-SDF04D sensor(SENSOR_SERIAL, CURRENT_ID, SENSOR_DE_RE_PIN);
+DTOFLaserSensor sensor(SENSOR_SERIAL, CURRENT_ID, SENSOR_DE_RE_PIN);
 
 void setup() {
   Serial.begin(115200);  // USB connection to PC (Serial Monitor)
-  while (!Serial);       // Wait indefinitely until Serial Monitor is opened
+  while (!Serial && millis() < 3000);  // Wait up to 3s for Serial Monitor
   delay(1000);
 
 #if defined(ARDUINO_ARCH_RP2040) || defined(ARDUINO_ARCH_RP2350) || defined(ARDUINO_RASPBERRY_PI_PICO)
@@ -34,7 +34,7 @@ void setup() {
 #endif
 
   SENSOR_SERIAL.begin(CURRENT_BAUD);
-  sensor.begin();
+  sensor.begin(CURRENT_BAUD);
 
   Serial.print("Writing Slave Address ID: ");
   Serial.print(CURRENT_ID);

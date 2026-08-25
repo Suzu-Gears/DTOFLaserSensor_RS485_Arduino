@@ -6,7 +6,7 @@
  * Cycles through all supported baud rates on a 1:1 connection using 0xFF Broadcast.
  */
 
-#include <SDF04D.h>
+#include <DTOFLaserSensor_RS485.h>
 
 #define SENSOR_SERIAL Serial1
 constexpr int SENSOR_DE_RE_PIN = -1; // -1 for transceivers with automatic direction control
@@ -15,14 +15,14 @@ constexpr int SENSOR_DE_RE_PIN = -1; // -1 for transceivers with automatic direc
 constexpr int SENSOR_TX_PIN = 0;
 constexpr int SENSOR_RX_PIN = 1;
 
-// Initialize with temporary 0xFF target address
-SDF04D sensor(SENSOR_SERIAL, 0xFF, SENSOR_DE_RE_PIN);
+// Initialize with the broadcast target address (single-sensor bus only)
+DTOFLaserSensor sensor(SENSOR_SERIAL, DTOFLaserSensor::ADDR_BROADCAST, SENSOR_DE_RE_PIN);
 
 void setup() {
-  Serial.begin(115200); // USB connection to PC (Serial Monitor)
-  while (!Serial);      // Wait indefinitely until Serial Monitor is opened
+  Serial.begin(115200);                // USB connection to PC (Serial Monitor)
+  while (!Serial && millis() < 3000);  // Wait up to 3s for Serial Monitor
   
-  Serial.println("\n--- Siman SDF-04D Laser Distance Sensor Speed & ID Auto-Scan ---");
+  Serial.println("\n--- DTOF Laser Distance Sensor Speed & ID Auto-Scan ---");
 
 #if defined(ARDUINO_ARCH_RP2040) || defined(ARDUINO_ARCH_RP2350) || defined(ARDUINO_RASPBERRY_PI_PICO)
   SENSOR_SERIAL.setTX(SENSOR_TX_PIN);
@@ -31,15 +31,16 @@ void setup() {
 
   sensor.begin();
 
-  const uint32_t scanBauds[] = {9600, 19200, 115200, 230400, 256000};
+  const uint32_t scanBauds[] = {9600, 19200, 38400, 57600, 115200, 230400, 256000};
   bool found = false;
 
-  for (int i = 0; i < 5; i++) {
+  for (int i = 0; i < 7; i++) {
     uint32_t b = scanBauds[i];
     Serial.print("Scanning at "); Serial.print(b); Serial.print(" bps... ");
     
     SENSOR_SERIAL.end();
     SENSOR_SERIAL.begin(b);
+    sensor.setCurrentBaudRate(b);  // Tell the library the new wire speed (echo handling)
     delay(50);
 
     // Read Slave ID on broadcast address 0xFF

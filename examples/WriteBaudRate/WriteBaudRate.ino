@@ -5,7 +5,7 @@
  * Configured with hardcoded current ID/baud rate parameters.
  */
 
-#include <SDF04D.h>
+#include <DTOFLaserSensor_RS485.h>
 
 #define SENSOR_SERIAL Serial1
 constexpr int SENSOR_DE_RE_PIN = -1;  // -1 for transceivers with automatic direction control
@@ -18,15 +18,16 @@ constexpr int SENSOR_RX_PIN = 1;
 constexpr uint8_t CURRENT_ID = 1;
 
 // Define the target new Baud Rate to write
-// Supported candidates: 9600, 19200, 115200, 230400, 256000 (Note: 460800 is not supported on V3.1)
+// Supported candidates: 9600, 19200, 38400, 57600, 115200, 230400, 256000
+// (460800 appears in the manual's examples but is ignored by real V3.1 hardware; see docs/PROTOCOL.md)
 constexpr uint32_t CURRENT_BAUD = 115200;
 constexpr uint32_t NEW_BAUD = 256000;
 
-SDF04D sensor(SENSOR_SERIAL, CURRENT_ID, SENSOR_DE_RE_PIN);
+DTOFLaserSensor sensor(SENSOR_SERIAL, CURRENT_ID, SENSOR_DE_RE_PIN);
 
 void setup() {
   Serial.begin(115200);  // USB connection to PC (Serial Monitor)
-  while (!Serial);       // Wait indefinitely until Serial Monitor is opened
+  while (!Serial && millis() < 3000);  // Wait up to 3s for Serial Monitor
   delay(1000);
 
 #if defined(ARDUINO_ARCH_RP2040) || defined(ARDUINO_ARCH_RP2350) || defined(ARDUINO_RASPBERRY_PI_PICO)
@@ -35,7 +36,7 @@ void setup() {
 #endif
 
   SENSOR_SERIAL.begin(CURRENT_BAUD);
-  sensor.begin();
+  sensor.begin(CURRENT_BAUD);
 
   Serial.print("Writing Baud Rate: ");
   Serial.print(CURRENT_BAUD);

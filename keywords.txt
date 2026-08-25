@@ -1,0 +1,59 @@
+#######################################
+# Syntax Coloring Map for DTOFLaserSensor
+#######################################
+
+#######################################
+# Datatypes (KEYWORD1)
+#######################################
+
+DTOFLaserSensor	KEYWORD1
+State	KEYWORD1
+BaudRate	KEYWORD1
+Function	KEYWORD1
+RegDef	KEYWORD1
+ParseResult	KEYWORD1
+
+#######################################
+# Methods and Functions (KEYWORD2)
+#######################################
+
+begin	KEYWORD2
+requestDistance	KEYWORD2
+getDistanceProcess	KEYWORD2
+setTimeout	KEYWORD2
+getLastResult	KEYWORD2
+readDistanceBlocking	KEYWORD2
+readBaudRate	KEYWORD2
+readSoftwareVersion	KEYWORD2
+readSerialNumber	KEYWORD2
+readModuleInfo	KEYWORD2
+readSlaveAddressBroadcast	KEYWORD2
+setSlaveAddress	KEYWORD2
+setBaudRate	KEYWORD2
+factoryReset	KEYWORD2
+setTargetAddress	KEYWORD2
+setCurrentBaudRate	KEYWORD2
+getSlaveAddress	KEYWORD2
+getCurrentBaudRate	KEYWORD2
+getLastTxLength	KEYWORD2
+getLastTxBuffer	KEYWORD2
+getLastRxLength	KEYWORD2
+getLastRxBuffer	KEYWORD2
+calculateCRC	KEYWORD2
+verifyCRC	KEYWORD2
+tryParseFrame	KEYWORD2
+
+#######################################
+# Constants (LITERAL1)
+#######################################
+
+STATE_IDLE	LITERAL1
+STATE_WAITING	LITERAL1
+STATE_SUCCESS	LITERAL1
+STATE_TIMEOUT	LITERAL1
+STATE_ERROR_CRC	LITERAL1
+STATE_ERROR_RESPONSE	LITERAL1
+ADDR_DEFAULT	LITERAL1
+ADDR_BROADCAST	LITERAL1
+DISTANCE_INVALID	LITERAL1
+FACTORY_DEFAULT_BAUD	LITERAL1

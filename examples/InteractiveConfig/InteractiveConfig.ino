@@ -1,6 +1,6 @@
 /**
  * @file InteractiveConfig.ino
- * @brief Interactive configuration tool for Siman SDF-04D Laser Distance Sensor.
+ * @brief Interactive configuration tool for DTOF Laser Distance Sensor.
  *
  * This sketch is designed generically for all Arduino-compatible MCUs using HardwareSerial
  * (Mega, ESP32, Teensy, Pico, etc.) and provides a state-driven CLI menu mirroring the
@@ -13,7 +13,7 @@
  * development were only performed using a Raspberry Pi Pico (RP2040) and Waveshare Pico-2CH-RS485 shield.
  */
 
-#include <SDF04D.h>
+#include <DTOFLaserSensor_RS485.h>
 
 // =========================================================================
 // 1. PIN CONFIGURATION & SERIAL DECLARATION (Edit here easily)
@@ -42,14 +42,15 @@ enum MenuState {
 MenuState currentCLIState = STATE_SHOW_MAIN_MENU;
 
 // Initialize using target ID 0x01 initially, and configured serial/direction pins
-SDF04D sensor(SENSOR_SERIAL, 0x01, SENSOR_DE_RE_PIN);
+DTOFLaserSensor sensor(SENSOR_SERIAL, 0x01, SENSOR_DE_RE_PIN);
 
 // --- Current Connection State ---
 uint32_t currentBaud = INITIAL_BAUD;  // Active serial speed of MCU UART
 uint8_t targetID = 0x01;              // Current Active target ID we send commands to
 
-// Baud rates mapped to selections
-const uint32_t BAUD_OPTIONS[] = { 9600, 19200, 115200, 230400, 256000, 460800 };
+// Baud rates mapped to selections (460800 is ignored by real V3.1 hardware; see docs/PROTOCOL.md)
+const uint32_t BAUD_OPTIONS[] = { 9600, 19200, 38400, 57600, 115200, 230400, 256000 };
+constexpr int NUM_BAUD_OPTIONS = 7;
 
 void setup() {
   Serial.begin(115200);  // PC USB Serial
@@ -73,7 +74,7 @@ void setup() {
 #endif
 
   SENSOR_SERIAL.begin(currentBaud);
-  sensor.begin();
+  sensor.begin(currentBaud);
 
   Serial.println("System Ready.");
 }
@@ -100,11 +101,11 @@ void loop() {
         clearSerialBuffer();
         if (inputVal == 0) {
           Serial.println("Canceled.");
-        } else if (inputVal < 1 || inputVal > 255) {
-          Serial.println("Invalid ID! Must be between 1 and 255. Canceled.");
+        } else if (inputVal < 1 || inputVal > 247) {
+          Serial.println("Invalid ID! Must be between 1 and 247. Canceled.");
         } else {
           targetID = (uint8_t)inputVal;
-          sensor.setSlaveAddress(targetID);  // update library cache
+          sensor.setTargetAddress(targetID);  // Local cache only -- no bus traffic
           Serial.print("[+] Active Target ID set to: ");
           Serial.println(targetID);
         }
@@ -134,7 +135,7 @@ void loop() {
         int idx = sel - '0';
         if (sel == '0' || idx == 0) {
           Serial.println("Canceled.");
-        } else if (idx < 1 || idx > 6) {
+        } else if (idx < 1 || idx > NUM_BAUD_OPTIONS) {
           Serial.println("Invalid speed selection. Canceled.");
         } else {
           executeBaudRateChange(BAUD_OPTIONS[idx - 1]);
@@ -230,7 +231,7 @@ void handleMainMenuChoice(char choice) {
       currentCLIState = STATE_SHOW_MAIN_MENU;
       break;
     case '5':
-      Serial.print("\nEnter new target Slave Address (1-255, or 0 to Cancel): ");
+      Serial.print("\nEnter new target Slave Address (1-247, or 0 to Cancel): ");
       currentCLIState = STATE_WAIT_TARGET_ID_INPUT;
       break;
     case 'a':
@@ -244,11 +245,12 @@ void handleMainMenuChoice(char choice) {
       Serial.println(" 0: Cancel");
       Serial.println(" 1: 9600 bps");
       Serial.println(" 2: 19200 bps");
-      Serial.println(" 3: 115200 bps");
-      Serial.println(" 4: 230400 bps");
-      Serial.println(" 5: 256000 bps");
-      Serial.println(" 6: 460800 bps");
-      Serial.print("Select speed (0-6): ");
+      Serial.println(" 3: 38400 bps");
+      Serial.println(" 4: 57600 bps");
+      Serial.println(" 5: 115200 bps");
+      Serial.println(" 6: 230400 bps");
+      Serial.println(" 7: 256000 bps");
+      Serial.print("Select speed (0-7): ");
       currentCLIState = STATE_WAIT_WRITE_NEW_BAUD;
       break;
     case 'f':
@@ -274,18 +276,17 @@ void executeAutoScan() {
   Serial.println("[AUTO-SCAN] Searching sensor on 1:1 connection...");
   Serial.println("=============================================");
 
-  const uint32_t scanBauds[] = { 9600, 19200, 115200, 230400, 256000, 460800 };
-  const int numBauds = 6;
   bool found = false;
 
-  for (int i = 0; i < numBauds; i++) {
-    uint32_t baud = scanBauds[i];
+  for (int i = 0; i < NUM_BAUD_OPTIONS; i++) {
+    uint32_t baud = BAUD_OPTIONS[i];
     Serial.print("Scanning at ");
     Serial.print(baud);
     Serial.print(" bps... ");
 
     SENSOR_SERIAL.end();
     SENSOR_SERIAL.begin(baud);
+    sensor.setCurrentBaudRate(baud);
     delay(50);
 
     // Broadcast Scan (uses 0xFF)
@@ -301,8 +302,7 @@ void executeAutoScan() {
       Serial.println(" bps");
 
       currentBaud = baud;
-      targetID = addr;
-      sensor.setSlaveAddress(targetID);
+      targetID = addr;  // readSlaveAddressBroadcast() already updated the library cache
       found = true;
       break;
     } else {
@@ -317,6 +317,7 @@ void executeAutoScan() {
     Serial.println(" bps.");
     SENSOR_SERIAL.end();
     SENSOR_SERIAL.begin(currentBaud);
+    sensor.setCurrentBaudRate(currentBaud);
   }
   Serial.println("=============================================");
 }
@@ -356,6 +357,21 @@ void readSoftwareVersion() {
   }
 }
 
+void printUint64(uint64_t value) {
+  char buffer[21];
+  int idx = 20;
+  buffer[idx] = '\0';
+  if (value == 0) {
+    buffer[--idx] = '0';
+  } else {
+    while (value > 0) {
+      buffer[--idx] = '0' + (value % 10);
+      value /= 10;
+    }
+  }
+  Serial.print(&buffer[idx]);
+}
+
 void readSerialNumber() {
   Serial.print("\nQuerying Serial Number for Target ID ");
   Serial.print(targetID);
@@ -365,9 +381,21 @@ void readSerialNumber() {
   printTxRx();
   if (serialNum != -1) {
     Serial.print("[+] Serial Number: ");
-    Serial.print((uint32_t)serialNum);  // Display in decimal (MCU/Manual style)
+    printUint64((uint64_t)serialNum);
     Serial.print(" (0x");
-    Serial.print((uint32_t)serialNum, HEX);
+    uint32_t high = (uint32_t)(serialNum >> 32);
+    uint32_t low = (uint32_t)(serialNum & 0xFFFFFFFF);
+    if (high > 0) {
+      Serial.print(high, HEX);
+      if (low < 0x10000000) Serial.print("0");
+      if (low < 0x01000000) Serial.print("0");
+      if (low < 0x00100000) Serial.print("0");
+      if (low < 0x00010000) Serial.print("0");
+      if (low < 0x00001000) Serial.print("0");
+      if (low < 0x00000100) Serial.print("0");
+      if (low < 0x00000010) Serial.print("0");
+    }
+    Serial.print(low, HEX);
     Serial.println(")");
   } else {
     Serial.println("[-] Error: Failed to read Serial Number (Timeout).");
@@ -426,6 +454,7 @@ void executeBaudRateChange(uint32_t targetBaud) {
 
     SENSOR_SERIAL.end();
     SENSOR_SERIAL.begin(targetBaud);
+    sensor.setCurrentBaudRate(targetBaud);
     currentBaud = targetBaud;
 
     delay(200);  // Wait for hardware transceiver to stabilize
@@ -449,9 +478,9 @@ void executeFactoryReset() {
     Serial.println("Aligning local MCU port speed to default 115200 bps & ID 1...");
     SENSOR_SERIAL.end();
     SENSOR_SERIAL.begin(115200);
+    sensor.setCurrentBaudRate(115200);
     currentBaud = 115200;
-    targetID = 1;
-    sensor.setSlaveAddress(1);
+    targetID = 1;  // factoryReset() already updated the library cache to ID 1
 
     delay(200);
     Serial.println("[+] System default alignment completed.");

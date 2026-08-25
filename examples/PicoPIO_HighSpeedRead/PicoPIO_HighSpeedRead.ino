@@ -14,7 +14,7 @@
 #endif
 
 #include <SoftwareSerial.h>
-#include <SDF04D.h>
+#include <DTOFLaserSensor_RS485.h>
 
 constexpr int SENSOR_TX_PIN = 0;
 constexpr int SENSOR_RX_PIN = 1;
@@ -28,7 +28,7 @@ constexpr uint32_t SENSOR_BAUD = 256000;
 SerialPIO pioSerial(SENSOR_TX_PIN, SENSOR_RX_PIN);
 
 // Initialize Lidar driver pointing to the PIO serial interface
-SDF04D sensor(pioSerial, SENSOR_ID, SENSOR_DE_RE_PIN);
+DTOFLaserSensor sensor(pioSerial, SENSOR_ID, SENSOR_DE_RE_PIN);
 
 // Timing variables for 1kHz polling (microsecond resolution)
 uint32_t lastRequestMicros = 0;
@@ -48,11 +48,11 @@ void setup() {
   Serial.begin(115200);                // USB connection to PC (Serial Monitor)
   while (!Serial && millis() < 3000);  // Wait up to 3s for Serial Monitor
 
-  Serial.println("\n--- Siman SDF-04D Laser Distance Sensor 1kHz High-Speed Reader (PIO/Stream) ---");
+  Serial.println("\n--- DTOF Laser Distance Sensor 1kHz High-Speed Reader (PIO/Stream) ---");
 
   // Initialize PIO-driven software serial port
   pioSerial.begin(SENSOR_BAUD);
-  sensor.begin();
+  sensor.begin(SENSOR_BAUD);
 
   Serial.println("System Ready. Starting 1kHz loop.");
   lastRequestMicros = micros();
@@ -71,9 +71,9 @@ void loop() {
 
   // 2. Poll serial buffer for incoming response frame
   uint16_t dist = 0;
-  SDF04D::State state = sensor.getDistanceProcess(dist);  // Non-blocking read
+  DTOFLaserSensor::State state = sensor.getDistanceProcess(dist);  // Non-blocking read
 
-  if (state == SDF04D::STATE_SUCCESS) {
+  if (state == DTOFLaserSensor::STATE_SUCCESS) {
     successfulPackets++;
 
     // Count physical data changes (ignore transitions to/from out-of-range 65535)
