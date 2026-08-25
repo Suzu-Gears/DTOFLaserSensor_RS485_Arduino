@@ -12,6 +12,11 @@ on:
       - "docs/**"
       - "*.pdf"
 
+# 同一ブランチへの連続pushでは古い実行を自動キャンセルして分数を節約
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   # Examples that compile on every architecture
   COMMON_SKETCHES: |
@@ -62,6 +67,14 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+
+      # Arduinoコア(ツールチェーン含む)をキャッシュしてダウンロード時間と課金分数を削減。
+      # コアのバージョンを上げたいときは key 末尾の v1 を変えてキャッシュを作り直す
+      - name: Cache Arduino cores
+        uses: actions/cache@v4
+        with:
+          path: ~/.arduino15
+          key: arduino15-${{ matrix.fqbn }}-v1
 
       - name: Compile examples
         uses: arduino/compile-sketches@v1
